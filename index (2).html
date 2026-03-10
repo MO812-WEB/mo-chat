@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MO_Chat Ultimate</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+margin:0;
+font-family:Segoe UI;
+background:#0f172a;
+color:white;
+display:flex;
+height:100vh;
+}
+
+/* SIDEBAR */
+
+.sidebar{
+width:260px;
+background:#020617;
+padding:10px;
+overflow-y:auto;
+border-right:1px solid rgba(255,255,255,0.1);
+}
+
+.newChat{
+background:#2563eb;
+padding:10px;
+border-radius:10px;
+text-align:center;
+cursor:pointer;
+margin-bottom:10px;
+}
+
+.chatItem{
+padding:10px;
+background:rgba(255,255,255,0.05);
+border-radius:10px;
+margin-bottom:6px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.chatItem span{
+cursor:pointer;
+}
+
+.chatItem button{
+background:none;
+border:none;
+color:red;
+cursor:pointer;
+}
+
+/* MAIN */
+
+.main{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.header{
+padding:12px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:rgba(255,255,255,0.05);
+font-weight:bold;
+}
+
+.header button{
+background:#ef4444;
+border:none;
+padding:6px 10px;
+border-radius:6px;
+cursor:pointer;
+color:white;
+}
+
+/* CHAT */
+
+.container{
+flex:1;
+display:flex;
+gap:10px;
+padding:10px;
+}
+
+.box{
+flex:1;
+background:rgba(255,255,255,0.05);
+border-radius:15px;
+display:flex;
+flex-direction:column;
+}
+
+.box-header{
+padding:10px;
+text-align:center;
+border-bottom:1px solid rgba(255,255,255,0.1);
+}
+
+.chat{
+flex:1;
+overflow-y:auto;
+padding:10px;
+display:flex;
+flex-direction:column;
+}
+
+.msg{
+padding:10px;
+border-radius:10px;
+margin:6px 0;
+max-width:80%;
+white-space:pre-wrap;
+}
+
+.user-msg{
+background:#2563eb;
+margin-left:auto;
+}
+
+.bot-msg{
+background:rgba(255,255,255,0.08);
+}
+
+img{
+max-width:250px;
+border-radius:10px;
+margin-top:5px;
+}
+
+/* INPUT */
+
+.input-box{
+display:flex;
+padding:10px;
+gap:10px;
+}
+
+input{
+flex:1;
+padding:12px;
+border-radius:10px;
+border:none;
+background:rgba(255,255,255,0.1);
+color:white;
+}
+
+button{
+border:none;
+border-radius:10px;
+cursor:pointer;
+padding:10px;
+}
+
+.send{background:#22c55e}
+.mic{background:#f59e0b}
+.upload{background:#8b5cf6}
+
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+<input id="searchChat" placeholder="Search chats..." oninput="searchChats()" 
+style="width:100%;padding:8px;border-radius:8px;border:none;margin-bottom:8px;background:#111827;color:white;">
+
+
+<div class="newChat" onclick="newChat()">+ New Chat</div>
+
+<div id="chatList"></div>
+
+</div>
+
+<div class="main">
+
+<div class="header">
+MO_Chat AI
+<button onclick="clearMessages()">Clear Messages</button>
+</div>
+
+<div class="container">
+
+<div class="box">
+<div class="box-header">User</div>
+<div id="userChat" class="chat"></div>
+</div>
+
+<div class="box">
+<div class="box-header">AI</div>
+<div id="botChat" class="chat"></div>
+</div>
+
+</div>
+
+<div class="input-box">
+
+<button class="mic" onclick="voice()">🎤</button>
+
+<button class="upload" onclick="fileInput.click()">📁</button>
+
+<input id="input" placeholder="Ask anything...">
+
+<button class="send" onclick="sendMessage()">Send</button>
+
+<input type="file" id="fileInput" style="display:none">
+
+</div>
+
+</div>
+
+<script>
+
+const API_KEY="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"
+
+const userChat=document.getElementById("userChat")
+const botChat=document.getElementById("botChat")
+const input=document.getElementById("input")
+const fileInput=document.getElementById("fileInput")
+
+let chats=JSON.parse(localStorage.getItem("chats")||"[]")
+let currentChat=null
+
+function saveChats(){
+localStorage.setItem("chats",JSON.stringify(chats))
+}
+
+function newChat(){
+
+const chat={
+id:Date.now(),
+messages:[]
+}
+
+chats.push(chat)
+currentChat=chat
+
+saveChats()
+renderChats()
+loadMessages()
+
+}
+
+function renderChats(){
+
+const list=document.getElementById("chatList")
+list.innerHTML=""
+
+chats.forEach((chat,index)=>{
+
+const div=document.createElement("div")
+div.className="chatItem"
+
+const title=document.createElement("span")
+title.innerText=chat.messages[0]
+?chat.messages[0].content.slice(0,25)
+:"New Chat"
+
+title.onclick=()=>{
+currentChat=chat
+loadMessages()
+}
+
+const del=document.createElement("button")
+del.innerText="🗑"
+
+del.onclick=(e)=>{
+e.stopPropagation()
+
+chats.splice(index,1)
+
+if(chats.length===0)newChat()
+else currentChat=chats[0]
+
+saveChats()
+renderChats()
+loadMessages()
+}
+
+div.appendChild(title)
+div.appendChild(del)
+
+list.appendChild(div)
+
+})
+
+}
+
+function loadMessages(){
+
+userChat.innerHTML=""
+botChat.innerHTML=""
+
+if(!currentChat)return
+
+currentChat.messages.forEach(m=>{
+
+const container=m.role==="user"?userChat:botChat
+
+addMessage(container,m.content,
+m.role==="user"?"user-msg":"bot-msg")
+
+})
+
+}
+
+function addMessage(container,text,type){
+
+const div=document.createElement("div")
+div.className="msg "+type
+
+if(text.startsWith("IMG:")){
+
+const img=document.createElement("img")
+img.src=text.replace("IMG:","")
+div.appendChild(img)
+
+}else{
+
+div.innerText=text
+
+}
+
+container.appendChild(div)
+container.scrollTop=container.scrollHeight
+
+}
+
+async function askAI(messages){
+
+const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+API_KEY
+},
+
+body:JSON.stringify({
+model:"openai/gpt-4o-mini",
+messages:messages
+})
+
+})
+
+const data=await res.json()
+
+return data.choices[0].message.content
+
+}
+
+async function sendMessage(){
+
+const text=input.value.trim()
+if(!text||!currentChat)return
+
+input.value=""
+
+addMessage(userChat,text,"user-msg")
+
+currentChat.messages.push({
+role:"user",
+content:text
+})
+
+saveChats()
+
+if(text.startsWith("image ")){
+
+const prompt=text.replace("image ","")
+
+const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)
+
+addMessage(botChat,"IMG:"+url,"bot-msg")
+
+currentChat.messages.push({
+role:"assistant",
+content:"IMG:"+url
+})
+
+saveChats()
+
+return
+}
+
+const wait=document.createElement("div")
+wait.className="msg bot-msg"
+wait.innerText="Thinking..."
+botChat.appendChild(wait)
+
+const reply=await askAI(currentChat.messages)
+
+wait.innerText=reply
+
+currentChat.messages.push({
+role:"assistant",
+content:reply
+})
+
+saveChats()
+
+}
+
+fileInput.onchange=()=>{
+
+const file=fileInput.files[0]
+if(!file)return
+
+const reader=new FileReader()
+
+reader.onload=e=>{
+
+const div=document.createElement("div")
+div.className="msg user-msg"
+
+if(file.type.startsWith("image")){
+
+const img=document.createElement("img")
+img.src=e.target.result
+div.appendChild(img)
+
+currentChat.messages.push({
+role:"user",
+content:"IMG:"+e.target.result
+})
+
+}else{
+
+div.innerText="File: "+file.name
+
+currentChat.messages.push({
+role:"user",
+content:"File: "+file.name
+})
+
+}
+
+userChat.appendChild(div)
+userChat.scrollTop=userChat.scrollHeight
+
+saveChats()
+
+}
+
+reader.readAsDataURL(file)
+
+}
+
+function clearMessages(){
+
+if(!currentChat)return
+
+currentChat.messages=[]
+
+saveChats()
+loadMessages()
+
+}
+
+function voice(){
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition
+if(!SR)return alert("Voice not supported")
+
+const rec=new SR()
+
+rec.lang="en-US"
+rec.start()
+
+rec.onresult=e=>{
+input.value=e.results[0][0].transcript
+sendMessage()
+}
+
+}
+
+input.addEventListener("keypress",e=>{
+if(e.key==="Enter")sendMessage()
+})
+
+renderChats()
+
+if(chats.length===0)newChat()
+else{
+currentChat=chats[0]
+loadMessages()
+}
+function searchChats(){
+
+const q = document.getElementById("searchChat").value.toLowerCase()
+
+const list = document.getElementById("chatList")
+
+const items = list.querySelectorAll(".chatItem")
+
+items.forEach(item=>{
+
+const text = item.innerText.toLowerCase()
+
+if(text.includes(q)){
+item.style.display="flex"
+}else{
+item.style.display="none"
+}
+
+})
+
+}
+
+
+</script>
+
+</body>
+</html>
